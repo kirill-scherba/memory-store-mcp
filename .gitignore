@@ -6,3 +6,4 @@ telegram/bot_start.sh
 
 # Test binaries
 *.test
+/memtree

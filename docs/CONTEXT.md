@@ -25,6 +25,7 @@ AI assistants typically have no memory across sessions. Each conversation starts
 - **Proactive suggestions** — LLM-powered next-action recommendations
 - **Telegram bot** — optional Telegram integration with `/note`, `/search`, `/goal`, `/suggest`, `/context`, `/ask` commands; access control via `TELEGRAM_ALLOWED_USERS`; multi-language support (en/ru)
 - **CLI client** — 17 subcommands with formatted output (json/table/summary), including `rebuild-index` (in-process vector index), `compact` (drop legacy column + VACUUM), and `lock` (lease-based distributed locks)
+- **memtree** — separate read-only CLI over `kv_data` that prints the store as a tree of branches (key counts, bytes, ages), with `--sort`, `--min-bytes`, `--stale`, `--similar` and `--json`. Built for auditing the store's shape: it found 63 groups of like-named branches and 2.5 MB untouched for 90+ days. Not part of the MCP surface on purpose
 - **Multi-language suggest** — en/ru support for suggestion prompts, configurable via Telegram user language preference
 - **Default model**: `phi4-mini` (switched from `qwen2.5-coder:7b` on 2026-07-13 after comparative testing — phi4-mini is faster on short texts, equal on long texts, already loaded by RAG, uses less RAM). `qwen2.5-coder:7b` available via `--extract-model` / `--chat-model` flags
 - **Refactored environment** — single env var `TELEGRAM_ALLOWED_USERS`; all other config via CLI flags (`--db`, `--model`, `--chat-model`, `--llm-url`, `--llm-api-key`, `--save-timeout`)
