@@ -1,0 +1,78 @@
+[
+  {
+    "parent": "memory/project",
+    "key": "anystext",
+    "kind": "typo",
+    "keys": 4,
+    "bytes": 7557,
+    "spellings": [
+      {
+        "path": "memory/project/anytext",
+        "name": "anytext",
+        "keys": 3,
+        "bytes": 7168,
+        "newest": "2026-12-04T00:00:00Z"
+      },
+      {
+        "path": "memory/project/anystext",
+        "name": "anystext",
+        "keys": 1,
+        "bytes": 389,
+        "newest": "2026-10-26T00:00:00Z"
+      }
+    ]
+  },
+  {
+    "parent": "memory/project/anytext",
+    "key": "support",
+    "kind": "normalized",
+    "keys": 3,
+    "bytes": 7168,
+    "spellings": [
+      {
+        "path": "memory/project/anytext/support",
+        "name": "support",
+        "keys": 1,
+        "bytes": 4096,
+        "newest": "2026-12-04T00:00:00Z"
+      },
+      {
+        "path": "memory/project/anytext/support-runs",
+        "name": "support-runs",
+        "keys": 1,
+        "bytes": 2048,
+        "newest": "2026-12-04T00:00:00Z"
+      },
+      {
+        "path": "memory/project/anytext/support_run",
+        "name": "support_run",
+        "keys": 1,
+        "bytes": 1024,
+        "newest": "2026-11-14T00:00:00Z"
+      }
+    ]
+  },
+  {
+    "parent": "memory/project",
+    "key": "anytextgu",
+    "kind": "typo",
+    "keys": 2,
+    "bytes": 1678,
+    "spellings": [
+      {
+        "path": "memory/project/anytext-gu",
+        "name": "anytext-gu",
+        "keys": 1,
+        "bytes": 839,
+        "newest": "2026-11-17T00:00:00Z"
+      },
+      {
+        "path": "memory/project/anytext-gui",
+        "name": "anytext-gui",
+        "keys": 1,
+        "bytes": 839,
+        "newest": "2026-11-30T00:00:00Z"
+      }
+    ]
+  }
+]

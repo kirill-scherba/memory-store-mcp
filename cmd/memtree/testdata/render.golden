@@ -1,0 +1,10 @@
+memory                              5   4.0 KB  today
+├── auto                            2    500 B     2w
+│   └── 2026-11-18                  2    500 B     2w
+└── project                         3   3.5 KB  today
+    └── anytext                     3   3.5 KB  today
+        ├── support                 2   3.0 KB  today
+        │   └── runs                2   3.0 KB  today
+        └── support-runs            1    512 B  today
+orchestrator                        1    100 B     6w
+└── registry                        1    100 B     6w

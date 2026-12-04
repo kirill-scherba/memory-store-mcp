@@ -1,0 +1,94 @@
+[
+  {
+    "path": "memory",
+    "depth": 0,
+    "keys": 5,
+    "bytes": 4084,
+    "oldest": "2026-11-18T00:00:00Z",
+    "newest": "2026-12-03T22:00:00Z",
+    "leaf": false
+  },
+  {
+    "path": "memory/auto",
+    "depth": 1,
+    "keys": 2,
+    "bytes": 500,
+    "oldest": "2026-11-18T00:00:00Z",
+    "newest": "2026-11-18T00:00:00Z",
+    "leaf": false
+  },
+  {
+    "path": "memory/auto/2026-11-18",
+    "depth": 2,
+    "keys": 2,
+    "bytes": 500,
+    "oldest": "2026-11-18T00:00:00Z",
+    "newest": "2026-11-18T00:00:00Z",
+    "leaf": false
+  },
+  {
+    "path": "memory/project",
+    "depth": 1,
+    "keys": 3,
+    "bytes": 3584,
+    "oldest": "2026-12-02T22:00:00Z",
+    "newest": "2026-12-03T22:00:00Z",
+    "leaf": false
+  },
+  {
+    "path": "memory/project/anytext",
+    "depth": 2,
+    "keys": 3,
+    "bytes": 3584,
+    "oldest": "2026-12-02T22:00:00Z",
+    "newest": "2026-12-03T22:00:00Z",
+    "leaf": false
+  },
+  {
+    "path": "memory/project/anytext/support",
+    "depth": 3,
+    "keys": 2,
+    "bytes": 3072,
+    "oldest": "2026-12-02T22:00:00Z",
+    "newest": "2026-12-03T22:00:00Z",
+    "leaf": false
+  },
+  {
+    "path": "memory/project/anytext/support/runs",
+    "depth": 4,
+    "keys": 2,
+    "bytes": 3072,
+    "oldest": "2026-12-02T22:00:00Z",
+    "newest": "2026-12-03T22:00:00Z",
+    "leaf": false
+  },
+  {
+    "path": "memory/project/anytext/support-runs",
+    "depth": 3,
+    "keys": 1,
+    "bytes": 512,
+    "oldest": "2026-12-03T21:00:00Z",
+    "newest": "2026-12-03T21:00:00Z",
+    "leaf": false
+  },
+  {
+    "path": "orchestrator",
+    "depth": 0,
+    "keys": 1,
+    "bytes": 100,
+    "oldest": "2026-10-20T00:00:00Z",
+    "newest": "2026-10-20T00:00:00Z",
+    "leaf": false,
+    "stale": true
+  },
+  {
+    "path": "orchestrator/registry",
+    "depth": 1,
+    "keys": 1,
+    "bytes": 100,
+    "oldest": "2026-10-20T00:00:00Z",
+    "newest": "2026-10-20T00:00:00Z",
+    "leaf": false,
+    "stale": true
+  }
+]
