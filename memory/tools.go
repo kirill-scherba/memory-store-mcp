@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/kirill-scherba/keyvalembd"
 	"github.com/kirill-scherba/sqlh"
+	toolmcp "github.com/kirill-scherba/toolargs/mcp"
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 )
@@ -244,6 +246,39 @@ One field is enough: a plain sentence in text, or a JSON object in value.`),
 
 // ─── memory_get ─────────────────────────────────────────────────────────────────
 
+// memoryGetArgs is the argument set of memory_get: one key or a batch.
+type memoryGetArgs struct {
+	Key  string   `arg:"key"`
+	Keys []string `arg:"keys"`
+}
+
+// Validate keeps the old message: a client that sends neither is told both ways.
+func (a memoryGetArgs) Validate() error {
+	if a.Key == "" && len(a.Keys) == 0 {
+		return errors.New("provide 'key' (string) or 'keys' (array)")
+	}
+	return nil
+}
+
+// getBatch renders several memories as the \x01key\x01value lines that the CLI
+// and the Telegram bot already parse.
+func (s *Storage) getBatch(keys []string) string {
+	var lines []string
+	for _, key := range keys {
+		if key == "" {
+			continue
+		}
+		val, err := s.Get(key)
+		if err != nil {
+			lines = append(lines, fmt.Sprintf("\x01%s\x01error: %v", key, err))
+			continue
+		}
+		data, _ := json.Marshal(val)
+		lines = append(lines, fmt.Sprintf("\x01%s\x01%s", key, string(data)))
+	}
+	return strings.Join(lines, "\n")
+}
+
 // memoryGetTool retrieves one or more memories by key(s).
 // Supports single key (existing) and batch keys (array) modes.
 func memoryGetTool(s *Storage) server.ServerTool {
@@ -258,46 +293,17 @@ func memoryGetTool(s *Storage) server.ServerTool {
 		),
 	)
 
-	return server.ServerTool{
-		Tool: opt,
-		Handler: func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			args := request.GetArguments()
-
-			// Batch mode: keys array
-			if keysRaw, ok := args["keys"]; ok {
-				keys, ok := keysRaw.([]any)
-				if ok && len(keys) > 0 {
-					var lines []string
-					for _, k := range keys {
-						keyStr, ok := k.(string)
-						if !ok || keyStr == "" {
-							continue
-						}
-						val, err := s.Get(keyStr)
-						if err != nil {
-							lines = append(lines, fmt.Sprintf("\x01%s\x01error: %v", keyStr, err))
-							continue
-						}
-						data, _ := json.Marshal(val)
-						lines = append(lines, fmt.Sprintf("\x01%s\x01%s", keyStr, string(data)))
-					}
-					return mcp.NewToolResultText(strings.Join(lines, "\n")), nil
-				}
-			}
-
-			// Single key mode (existing behavior)
-			key, _ := args["key"].(string)
-			if key == "" {
-				return mcp.NewToolResultText("Error: provide 'key' (string) or 'keys' (array)"), nil
-			}
-			val, err := s.Get(key)
-			if err != nil {
-				return mcp.NewToolResultText(fmt.Sprintf("Error: %v", err)), nil
-			}
-			data, _ := json.MarshalIndent(val, "", "  ")
-			return mcp.NewToolResultText(string(data)), nil
-		},
-	}
+	return toolmcp.Tool(opt, func(ctx context.Context, in memoryGetArgs) (string, error) {
+		if len(in.Keys) > 0 {
+			return s.getBatch(in.Keys), nil
+		}
+		val, err := s.Get(in.Key)
+		if err != nil {
+			return "", err
+		}
+		data, _ := json.MarshalIndent(val, "", "  ")
+		return string(data), nil
+	})
 }
 
 // ─── memory_delete ──────────────────────────────────────────────────────────────
@@ -556,6 +562,14 @@ Examples:
 
 // ─── memory_list ────────────────────────────────────────────────────────────────
 
+// memoryListArgs is the argument set of memory_list. Prefix is required by the
+// schema, so an absent prefix is a client bug, not a request for the whole store.
+type memoryListArgs struct {
+	Prefix   string `arg:"prefix,required"`
+	FromDate string `arg:"from_date"`
+	ToDate   string `arg:"to_date"`
+}
+
 // memoryListTool lists memories by prefix.
 func memoryListTool(s *Storage) server.ServerTool {
 	opt := mcp.NewTool("memory_list",
@@ -574,37 +588,24 @@ func memoryListTool(s *Storage) server.ServerTool {
 			mcp.Description("Optional: only keys created at or before this time (ISO 8601)")),
 	)
 
-	return server.ServerTool{
-		Tool: opt,
-		Handler: func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			args := request.GetArguments()
-			prefix, _ := args["prefix"].(string)
+	return toolmcp.Tool(opt, func(ctx context.Context, in memoryListArgs) (string, error) {
+		var opts []keyvalembd.ListOption
+		if t, err := time.Parse(time.RFC3339, in.FromDate); err == nil {
+			opts = append(opts, keyvalembd.ListWithDateFrom(t))
+		}
+		if t, err := time.Parse(time.RFC3339, in.ToDate); err == nil {
+			opts = append(opts, keyvalembd.ListWithDateTo(t))
+		}
 
-			var opts []keyvalembd.ListOption
-			if fd, ok := args["from_date"].(string); ok && fd != "" {
-				t, err := time.Parse(time.RFC3339, fd)
-				if err == nil {
-					opts = append(opts, keyvalembd.ListWithDateFrom(t))
-				}
-			}
-			if td, ok := args["to_date"].(string); ok && td != "" {
-				t, err := time.Parse(time.RFC3339, td)
-				if err == nil {
-					opts = append(opts, keyvalembd.ListWithDateTo(t))
-				}
-			}
-
-			keys, err := s.List(prefix, opts...)
-			if err != nil {
-				return mcp.NewToolResultText(fmt.Sprintf("Error listing memories: %v", err)), nil
-			}
-			if len(keys) == 0 {
-				return mcp.NewToolResultText("No memories found."), nil
-			}
-			result := fmt.Sprintf("Found %d memories:\n%s", len(keys), strings.Join(keys, "\n"))
-			return mcp.NewToolResultText(result), nil
-		},
-	}
+		keys, err := s.List(in.Prefix, opts...)
+		if err != nil {
+			return "", fmt.Errorf("listing memories: %w", err)
+		}
+		if len(keys) == 0 {
+			return "No memories found.", nil
+		}
+		return fmt.Sprintf("Found %d memories:\n%s", len(keys), strings.Join(keys, "\n")), nil
+	})
 }
 
 // ─── session_save ──────────────────────────────────────────────────────────────

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strings"
 
+	toolmcp "github.com/kirill-scherba/toolargs/mcp"
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
 )
@@ -256,35 +257,32 @@ func memoryTimelineTool(s *Storage) server.ServerTool {
 		),
 	)
 
-	return server.ServerTool{
-		Tool: opt,
-		Handler: func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
-			args := request.GetArguments()
-			from, _ := args["from"].(string)
-			to, _ := args["to"].(string)
+	return toolmcp.Tool(opt, func(ctx context.Context, in memoryTimelineArgs) (string, error) {
+		limit := in.Limit
+		if limit <= 0 {
+			limit = 20
+		}
+		if limit > 100 {
+			limit = 100
+		}
 
-			limit := 20
-			if v, ok := args["limit"].(float64); ok {
-				limit = int(v)
-			}
-			if limit > 100 {
-				limit = 100
-			}
-			if limit <= 0 {
-				limit = 20
-			}
+		entries, err := s.GetTimeline(in.From, in.To, limit)
+		if err != nil {
+			return "", fmt.Errorf("getting timeline: %w", err)
+		}
+		if len(entries) == 0 {
+			return "No timeline entries found.", nil
+		}
 
-			entries, err := s.GetTimeline(from, to, limit)
-			if err != nil {
-				return mcp.NewToolResultText(fmt.Sprintf("Error getting timeline: %v", err)), nil
-			}
+		data, _ := json.MarshalIndent(entries, "", "  ")
+		return fmt.Sprintf("Found %d timeline entries:\n%s", len(entries), string(data)), nil
+	})
+}
 
-			if len(entries) == 0 {
-				return mcp.NewToolResultText("No timeline entries found."), nil
-			}
-
-			data, _ := json.MarshalIndent(entries, "", "  ")
-			return mcp.NewToolResultText(fmt.Sprintf("Found %d timeline entries:\n%s", len(entries), string(data))), nil
-		},
-	}
+// memoryTimelineArgs is the argument set of memory_timeline. Limit stays 0 when
+// the client omits it, and the body turns that into the default.
+type memoryTimelineArgs struct {
+	From  string `arg:"from"`
+	To    string `arg:"to"`
+	Limit int    `arg:"limit"`
 }
