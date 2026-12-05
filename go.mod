@@ -6,7 +6,7 @@ require (
 	github.com/go-telegram-bot-api/telegram-bot-api/v5 v5.5.1
 	github.com/kirill-scherba/keyvalembd v0.6.4
 	github.com/kirill-scherba/s3lite v0.1.2
-	github.com/kirill-scherba/sqlh v0.8.1
+	github.com/kirill-scherba/sqlh v0.8.2
 	github.com/kirill-scherba/toolargs v0.1.0
 	github.com/mark3labs/mcp-go v1.7.0
 	github.com/spf13/cobra v1.10.2
