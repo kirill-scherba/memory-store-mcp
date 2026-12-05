@@ -2,7 +2,7 @@
 
 ## Current Version
 
-**v1.1.0** — 19 MCP tools, 5 MCP resources, optional Telegram bot, CLI client
+**v1.1.0** — 35 MCP tools, 5 MCP resources, optional Telegram bot, `memory-cli` client, `memtree` store inspector; tool arguments through `toolargs`
 
 ## Phases
 
@@ -11,7 +11,7 @@
 - [x] MCP server framework with `mcp-go`
 - [x] Key-value storage backed by libSQL via keyvalembd
 - [x] Semantic search via Ollama embeddings (native libSQL vector index for large collections, exact cosine scan otherwise)
-- [x] 34 MCP tools (save, get, delete, search, list, context, extract, goal CRUD, timeline, suggest, find, dig, session save/get/list/compact, graph CRUD/query/infer/verify, lease-based locks)
+- [x] 35 MCP tools (save, get, delete, search, list, context, extract, goal CRUD, timeline, suggest, find, dig, session save/get/list/compact, graph CRUD/query/infer/verify, lease-based locks)
 - [x] 5 MCP resources (goals, awareness, context, insights, timeline)
 - [x] Graceful degradation when Ollama unavailable
 - [x] Goal tracking with auto-progress from Markdown subtasks
