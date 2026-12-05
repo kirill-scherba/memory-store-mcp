@@ -244,18 +244,8 @@ func parseGoalLabelsArg(input string) ([]string, error) {
 
 // memoryTimelineTool returns timeline events for a period.
 func memoryTimelineTool(s *Storage) server.ServerTool {
-	opt := mcp.NewTool("memory_timeline",
-		mcp.WithDescription("Get timeline of memory events for a date range. Shows what happened and when."),
-		mcp.WithString("from",
-			mcp.Description("Start date (ISO 8601 or YYYY-MM-DD). Empty for beginning."),
-		),
-		mcp.WithString("to",
-			mcp.Description("End date (ISO 8601 or YYYY-MM-DD). Empty for now."),
-		),
-		mcp.WithNumber("limit",
-			mcp.Description("Maximum number of entries (default: 20, max: 100)"),
-		),
-	)
+	opt := toolmcp.NewTool[memoryTimelineArgs]("memory_timeline",
+		"Get timeline of memory events for a date range. Shows what happened and when.")
 
 	return toolmcp.Tool(opt, func(ctx context.Context, in memoryTimelineArgs) (string, error) {
 		limit := in.Limit
@@ -282,7 +272,7 @@ func memoryTimelineTool(s *Storage) server.ServerTool {
 // memoryTimelineArgs is the argument set of memory_timeline. Limit stays 0 when
 // the client omits it, and the body turns that into the default.
 type memoryTimelineArgs struct {
-	From  string `arg:"from"`
-	To    string `arg:"to"`
-	Limit int    `arg:"limit"`
+	From  string `arg:"from" desc:"Start date (ISO 8601 or YYYY-MM-DD). Empty for beginning."`
+	To    string `arg:"to" desc:"End date (ISO 8601 or YYYY-MM-DD). Empty for now."`
+	Limit int    `arg:"limit" desc:"Maximum number of entries (default: 20, max: 100)"`
 }

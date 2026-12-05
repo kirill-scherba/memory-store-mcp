@@ -248,8 +248,8 @@ One field is enough: a plain sentence in text, or a JSON object in value.`),
 
 // memoryGetArgs is the argument set of memory_get: one key or a batch.
 type memoryGetArgs struct {
-	Key  string   `arg:"key"`
-	Keys []string `arg:"keys"`
+	Key  string   `arg:"key" desc:"Single key to retrieve (alternative to 'keys')"`
+	Keys []string `arg:"keys" desc:"Array of keys to retrieve in batch"`
 }
 
 // Validate keeps the old message: a client that sends neither is told both ways.
@@ -282,16 +282,8 @@ func (s *Storage) getBatch(keys []string) string {
 // memoryGetTool retrieves one or more memories by key(s).
 // Supports single key (existing) and batch keys (array) modes.
 func memoryGetTool(s *Storage) server.ServerTool {
-	opt := mcp.NewTool("memory_get",
-		mcp.WithDescription("Retrieve one or more memories by key(s). Returns the stored JSON value(s). Supports single key (string) or batch keys (array)."),
-		mcp.WithString("key",
-			mcp.Description("Single key to retrieve (alternative to 'keys')"),
-		),
-		mcp.WithArray("keys",
-			mcp.Description("Array of keys to retrieve in batch"),
-			mcp.Items(map[string]any{"type": "string"}),
-		),
-	)
+	opt := toolmcp.NewTool[memoryGetArgs]("memory_get",
+		"Retrieve one or more memories by key(s). Returns the stored JSON value(s). Supports single key (string) or batch keys (array).")
 
 	return toolmcp.Tool(opt, func(ctx context.Context, in memoryGetArgs) (string, error) {
 		if len(in.Keys) > 0 {
@@ -565,28 +557,19 @@ Examples:
 // memoryListArgs is the argument set of memory_list. Prefix is required by the
 // schema, so an absent prefix is a client bug, not a request for the whole store.
 type memoryListArgs struct {
-	Prefix   string `arg:"prefix,required"`
-	FromDate string `arg:"from_date"`
-	ToDate   string `arg:"to_date"`
+	Prefix   string `arg:"prefix,required" desc:"Key prefix to filter by (e.g. 'memory/project/' or '' for all)"`
+	FromDate string `arg:"from_date" desc:"Optional: only keys created at or after this time (ISO 8601)"`
+	ToDate   string `arg:"to_date" desc:"Optional: only keys created at or before this time (ISO 8601)"`
 }
 
 // memoryListTool lists memories by prefix.
 func memoryListTool(s *Storage) server.ServerTool {
-	opt := mcp.NewTool("memory_list",
-		mcp.WithDescription(`List memories by key prefix. S3-style folder semantics:
+	opt := toolmcp.NewTool[memoryListArgs]("memory_list",
+		`List memories by key prefix. S3-style folder semantics:
 - Keys ending with '/' are folders
 - Sub-folders collapsed into single entries
 - Use "" to list all top-level keys
-- Optional from_date / to_date filters by created_at (ISO 8601, e.g. "2026-07-17T00:00:00Z")`),
-		mcp.WithString("prefix",
-			mcp.Description("Key prefix to filter by (e.g. 'memory/project/' or '' for all)"),
-			mcp.Required(),
-		),
-		mcp.WithString("from_date",
-			mcp.Description("Optional: only keys created at or after this time (ISO 8601)")),
-		mcp.WithString("to_date",
-			mcp.Description("Optional: only keys created at or before this time (ISO 8601)")),
-	)
+- Optional from_date / to_date filters by created_at (ISO 8601, e.g. "2026-07-17T00:00:00Z")`)
 
 	return toolmcp.Tool(opt, func(ctx context.Context, in memoryListArgs) (string, error) {
 		var opts []keyvalembd.ListOption

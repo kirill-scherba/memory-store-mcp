@@ -98,8 +98,8 @@ github.com/kirill-scherba/s3lite v0.1.2 h1:M8bggzBMq8ePhYjAt9x5EWHP0H6vq2mYe4+/W
 github.com/kirill-scherba/s3lite v0.1.2/go.mod h1:8js2HaPufjMSMPVd8CjlCT/s/+9S1q3oG7hWM4QXs0g=
 github.com/kirill-scherba/sqlh v0.8.2 h1:OmfaSw0v2qTFt9EVnfy4ui+Bw7yweXsPhPQ0gIhhIUw=
 github.com/kirill-scherba/sqlh v0.8.2/go.mod h1:LUjnrIka9hmeet7IAnMkWzhq/mQfzQeqz3d8dGjL5ZU=
-github.com/kirill-scherba/toolargs v0.1.0 h1:4iG6AeNHvE5l0Q4I8AQMnSUv4M8WykhqEe2Yia7+Bw8=
-github.com/kirill-scherba/toolargs v0.1.0/go.mod h1:LcD487A2MLsWXBapsuZW8dta7PG1FpUUQ2IFk1fcfAY=
+github.com/kirill-scherba/toolargs v0.2.0 h1:QW2/TDFj9oxUs+P+Y/Rb12tNmj6ObWh7cARSUUHPt+0=
+github.com/kirill-scherba/toolargs v0.2.0/go.mod h1:LcD487A2MLsWXBapsuZW8dta7PG1FpUUQ2IFk1fcfAY=
 github.com/kisielk/errcheck v1.5.0/go.mod h1:pFxgyoBC7bSaBwPgfKdkLd5X25qrDl4LWUI2bnpBCr8=
 github.com/kisielk/gotool v1.0.0/go.mod h1:XhKaO+MFFWcvkIS/tQcRk01m1F5IRFswLeQ+oQHNcck=
 github.com/klauspost/compress v1.12.3/go.mod h1:8dP1Hq4DHOhN9w426knH3Rhby4rFm6D8eO+e+Dq5Gzg=
