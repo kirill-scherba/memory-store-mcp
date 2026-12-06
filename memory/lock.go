@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kirill-scherba/s3lite"
+	"github.com/kirill-scherba/keyvalembd"
 )
 
 // lockKeyPrefix is the S3-style key namespace for lease-based locks.
@@ -46,7 +46,7 @@ func lockExpired(rec *LockRecord) bool {
 func (s *Storage) lockRecord(resource string) (*LockRecord, error) {
 	data, err := s.kv.Get(lockKey(resource))
 	if err != nil {
-		if errors.Is(err, s3lite.ErrKeyNotFound) {
+		if errors.Is(err, keyvalembd.ErrKeyNotFound) {
 			return nil, nil
 		}
 		return nil, fmt.Errorf("read lock: %w", err)
