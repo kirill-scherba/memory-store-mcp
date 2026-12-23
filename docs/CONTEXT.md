@@ -18,7 +18,7 @@ AI assistants typically have no memory across sessions. Each conversation starts
 - **Semantic search** — vector similarity via Ollama embeddings (embeddinggemma:latest); answered from an in-process, memory-mapped exact index (`<db>-idx`, ~3 KB/vector), falling back to a database scan when no index is configured
 - **Hierarchical keys** — S3-style: `memory/project/...`, `memory/user/...`, `memory/technical/...`
 - **Structured values** — JSON with content, summary, tags, timestamp, source
-- **MCP protocol** — JSON-RPC 2.0 over stdin/stdout or HTTP/SSE, 34 tools, 5 resources
+- **MCP protocol** — JSON-RPC 2.0 over stdin/stdout or HTTP/SSE, 35 tools, 5 resources
 - **Goal tracking** — full CRUD with status/progress/priority/labels/deadlines, auto-progress from Markdown subtasks
 - **Timeline** — event log with date range queries
 - **Fact extraction** — auto-extract structured facts from conversation via LLM; background AsyncExtractor prevents timeouts when auto_save is true
@@ -254,3 +254,21 @@ server now provides proper lease-based lock primitives:
 
 This removes one root cause of the `read/write on closed pipe` lock failures and
 lets the orchestrator reconnect and re-acquire instead of failing permanently.
+
+## 2026-12-23 — The transport never outlives its store
+
+AnyText hosts this server in-process (`memory.Run` with `HTTPAddr`). On 23.12.2026 its memory
+answered `tools/list` for twenty-two hours while every data tool replied
+`sql: database is closed`: the transport was started in a goroutine, the store was closed as soon
+as `Run` returned, and when the cancellation arrived before that goroutine had created its
+`http.Server`, `Shutdown` closed nothing and the listener came up afterwards, serving a closed
+database.
+
+- The listener is now opened synchronously with `net.Listen` and served by an `http.Server` of our
+  own; `Run` waits for the serving goroutine (`<-serveDone`) before the deferred `Store.Close`, so a
+  port can never answer with a closed store, whatever the timing.
+- `memory_ping` answers whether the databases answer (`SELECT 1` on goals, a narrow projection on
+  `kv_data`). A supervisor must ask this, not `tools/list`: the tool list is served from process
+  memory and a closed store passes it.
+- Tests: `TestRunHTTPKeepsNoListenerWhenCancelledEarly` (10 of 10 rounds left a listener behind
+  before the fix, none after), `TestRunHTTPStopsOnCancel`, `TestMemoryPingTouchesTheStore`.

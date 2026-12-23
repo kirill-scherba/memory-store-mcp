@@ -15,7 +15,7 @@
 │  │     MCP Server Loop     │   │        memory-cli (Go binary)    │            │
 │  │     (ServeStdio)        │   │                                  │            │
 │  │                         │   │  Launch → memory-store-mcp via   │            │
-│  │  34 tools:             │   │  stdin/stdout MCP connection     │            │
+│  │  35 tools:             │   │  stdin/stdout MCP connection     │            │
 │  │  • memory_save          │   │                                  │            │
 │  │  • memory_get           │   │  17 subcommands:                 │            │
 │  │  • memory_delete        │   │  • save / get / delete / search  │            │

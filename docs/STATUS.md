@@ -107,7 +107,7 @@ See [PLAN-002.md](PLAN-002.md) for the full plan.
 | `llm_test.go` | Unit tests for chat model selection and sanitisation |
 | `storage.go` | Storage struct, Telegram wrapper methods, awareness resource helpers, Find, Dig |
 | `extraction.go` | LLM-based fact extraction from conversation |
-| `tools.go` | Tool definitions and registration (34 tools) |
+| `tools.go` | Tool definitions and registration (35 tools) |
 | `tools_context.go` | Context aggregation for memory_get_context tool |
 | `tools_extract.go` | Extraction tool handler |
 | `tools_goals.go` | Goal CRUD tools, goal mirror to kv_data, Telegram goal wrappers |

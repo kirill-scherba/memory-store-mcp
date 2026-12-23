@@ -77,6 +77,7 @@ echo '{
 | `memory_lock_release` | Release a lock held by owner | resource (required), owner (required) |
 | `memory_lock_extend` | Extend the TTL of a lock held by owner | resource (required), owner (required), ttl_seconds (optional, default 60) |
 | `memory_lock_status` | Check whether a resource is currently locked | resource (required) |
+| `memory_ping` | Check that the memory databases answer (for supervisors: `tools/list` does not touch them) | — |
 
 ## MCP Resources
 
