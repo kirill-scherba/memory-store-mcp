@@ -7,6 +7,7 @@ package memory
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"regexp"
@@ -449,6 +450,28 @@ func (s *Storage) saveExtractedFacts(facts []ExtractedFact) []string {
 		savedKeys = append(savedKeys, key)
 	}
 	return savedKeys
+}
+
+// Ping proves that the databases behind this store answer. It exists because the tool list does
+// not: a server whose handles are closed still answers tools/list from memory alone, so a host
+// that watches it reads "healthy" and leaves it running. On 23.12.2026 AnyText's memory answered
+// tools/list for twenty-two hours while every data tool replied "sql: database is closed".
+func (s *Storage) Ping() error {
+	var one int
+	if s.goals != nil {
+		if err := s.goals.QueryRow("SELECT 1").Scan(&one); err != nil {
+			return fmt.Errorf("goals database: %w", err)
+		}
+	}
+	if s.kv != nil {
+		// A narrow projection on one key: it fails on a closed database and costs nothing when the
+		// key is absent, which is the usual case here.
+		if _, err := s.kv.GetInfo("memory/ping"); err != nil &&
+			!errors.Is(err, keyvalembd.ErrKeyNotFound) {
+			return fmt.Errorf("memory database: %w", err)
+		}
+	}
+	return nil
 }
 
 // Close releases all resources. Waits for any pending async operations.

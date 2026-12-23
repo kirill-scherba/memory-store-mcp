@@ -131,6 +131,32 @@ func tools(s *Storage) []server.ServerTool {
 		{Tool: memoryLockReleaseTool(s).Tool, Handler: logWrap("memory_lock_release", s, memoryLockReleaseTool(s).Handler)},
 		{Tool: memoryLockExtendTool(s).Tool, Handler: logWrap("memory_lock_extend", s, memoryLockExtendTool(s).Handler)},
 		{Tool: memoryLockStatusTool(s).Tool, Handler: logWrap("memory_lock_status", s, memoryLockStatusTool(s).Handler)},
+		{Tool: memoryPingTool(s).Tool, Handler: memoryPingTool(s).Handler},
+	}
+}
+
+// ─── memory_ping ───────────────────────────────────────────────────────────────
+
+// memoryPingTool answers whether the databases behind the store answer. A host that supervises this
+// server needs it: tools/list is served from memory alone, so a server whose handles are closed
+// looks healthy there while every data tool fails (23.12.2026, AnyText's memory).
+func memoryPingTool(s *Storage) server.ServerTool {
+	opt := mcp.NewTool("memory_ping",
+		mcp.WithDescription(`Check that the memory databases answer. Returns "ok" with the embedder model, or an error when the store is closed. A supervisor (AnyText) uses it instead of tools/list.`),
+	)
+
+	return server.ServerTool{
+		Tool: opt,
+		Handler: func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			if err := s.Ping(); err != nil {
+				return mcp.NewToolResultError(fmt.Sprintf("memory is not answering: %v", err)), nil
+			}
+			model := s.EmbedderModel()
+			if model == "" {
+				model = "default"
+			}
+			return mcp.NewToolResultText(fmt.Sprintf("ok (embeddings: %s)", model)), nil
+		},
 	}
 }
 

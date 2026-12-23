@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -506,22 +507,48 @@ rag_query and rag_search do not exist any more.`
 	if opts.HTTPAddr != "" {
 		log.Printf("🌐 Starting MCP StreamableHTTP server on %s", opts.HTTPAddr)
 		log.Printf("   HTTP endpoint:   %s/mcp", opts.HTTPAddr)
-		httpServer := server.NewStreamableHTTPServer(s, server.WithStateLess(true))
+
+		// The listener is ours, not the transport's. It exists before anything can ask for a
+		// shutdown, so a cancellation that arrives while the server is starting cannot leave a port
+		// bound to a store that is already closed: on 23.12.2026 AnyText's memory answered
+		// tools/list for twenty-two hours while every data tool replied "sql: database is closed",
+		// because the transport goroutine bound the port after Run had returned and closed the store.
+		ln, err := net.Listen("tcp", opts.HTTPAddr)
+		if err != nil {
+			return fmt.Errorf("listen %s: %w", opts.HTTPAddr, err)
+		}
+
+		mcpServer := server.NewStreamableHTTPServer(s, server.WithStateLess(true))
+		mux := http.NewServeMux()
+		mux.Handle("/mcp", mcpServer)
+		httpServer := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+
+		serveDone := make(chan struct{})
 		go func() {
-			if err := httpServer.Start(opts.HTTPAddr); err != nil && err != http.ErrServerClosed {
+			defer close(serveDone)
+			if err := httpServer.Serve(ln); err != nil && err != http.ErrServerClosed {
 				log.Printf("⚠ HTTP server error: %v", err)
 			}
 		}()
+
 		// A host that started this server may also want to stop it: the context is the switch.
 		<-ctx.Done()
 		log.Printf("🛑 Shutting down...")
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		if err := httpServer.Shutdown(shutdownCtx); err != nil {
-			log.Printf("⚠ HTTP shutdown error: %v", err)
-			return err
+		shutdownErr := httpServer.Shutdown(shutdownCtx)
+		if shutdownErr != nil {
+			log.Printf("⚠ HTTP shutdown error: %v", shutdownErr)
 		}
-		return nil
+		// The MCP layer keeps its own sessions and their sweepers: they belong to the same shutdown,
+		// or they outlive the transport that carried them.
+		if err := mcpServer.Shutdown(shutdownCtx); err != nil && shutdownErr == nil {
+			shutdownErr = err
+		}
+		// The transport is stopped, and only now may the store be closed by the deferred Close: a
+		// listener that comes up after the database is gone has nothing to answer with.
+		<-serveDone
+		return shutdownErr
 	}
 
 	log.Printf("   Transport:       stdin/stdout (JSON-RPC 2.0)")
