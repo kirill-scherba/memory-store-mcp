@@ -534,7 +534,7 @@ rag_query and rag_search do not exist any more.`
 
 		mcpServer := server.NewStreamableHTTPServer(s, server.WithStateLess(true))
 		mux := http.NewServeMux()
-		mux.Handle("/mcp", WithAuthorHeader(mcpServer))
+		mux.Handle("/mcp", WithAuthorHeader(WithProtocolCompat(mcpServer)))
 		httpServer := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 
 		serveDone := make(chan struct{})
