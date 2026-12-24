@@ -30,7 +30,7 @@ For MANUAL structured facts, prefer memory_save. Use memory_save after memory_ex
 			mcp.Description("If true, automatically save extracted facts to memory with auto-generated keys (memory/auto/...)"),
 		),
 		mcp.WithString("author",
-			mcp.Description("Optional: who the conversation belongs to (agent name). Ignored when the caller is already known from the connection."),
+			mcp.Description("Your own agent name — always pass it: 'baron', 'belochka', 'colleague', or 'owner'. It is written into every saved fact as whose experience it is. Ignored when the connection already names the caller (X-Agent header)."),
 		),
 	)
 

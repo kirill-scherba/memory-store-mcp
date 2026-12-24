@@ -198,7 +198,7 @@ One field is enough: a plain sentence in text, or a JSON object in value.`),
 			mcp.Description("If true, auto-generate key as memory/auto/YYYY-MM-DD/<hash>"),
 		),
 		mcp.WithString("author",
-			mcp.Description("Optional: who writes this memory (agent name, e.g. 'baron', 'belochka', 'colleague'). Ignored when the caller is already known from the connection."),
+			mcp.Description("Your own agent name — always pass it: 'baron', 'belochka', 'colleague', or 'owner' for the person at this machine. It marks whose experience the record is, so an agent never tells someone else's event as its own. Ignored when the connection already names the caller (X-Agent header)."),
 		),
 	)
 
