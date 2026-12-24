@@ -70,7 +70,16 @@ func relationMenu() string {
 
 // extractSystemPrompt returns the system prompt for the extraction LLM call.
 func extractSystemPrompt() string {
-	return `You are a fact extraction system. Given a conversation text, extract important facts, decisions, intentions, key information — and the relations between the entities named in the text.
+	return extractSystemPromptFor(time.Now())
+}
+
+// extractSystemPromptFor is the extraction prompt with the current date spelled
+// out. The date matters: asked for a relation date from "24 декабря" with no
+// year, the model used to invent a year (2025-12-24) while the event was of 2026
+// (24.12.2026, found by the Colleague review of the shared memory).
+func extractSystemPromptFor(now time.Time) string {
+	return `You are a fact extraction system. The current date is ` +
+		now.UTC().Format("2006-01-02") + `. Given a conversation text, extract important facts, decisions, intentions, key information — and the relations between the entities named in the text.
 
 Return a JSON object with exactly two keys:
 
@@ -90,7 +99,10 @@ Return a JSON object with exactly two keys:
      The arrow shows the entity types the relation connects.
 ` + relationMenu() + `
    - to: target entity
-   - date: YYYY-MM-DD when the text states one, otherwise ""
+   - date: YYYY-MM-DD when the text states a date, otherwise "". When the text
+     names a day and month without a year, take the most recent such day
+     relative to the current date: the current year if that day is not in the
+     future, otherwise the previous year. Never invent a different year.
 
 Only emit a triple when both entities really appear in the text. Never invent entities. If there are no relations, return an empty array.
 
@@ -257,7 +269,7 @@ func extractFactsWithGenerator(text string, generateFn func([]OllamaChatMessage)
 	}
 
 	msg := []OllamaChatMessage{
-		{Role: "system", Content: extractSystemPrompt()},
+		{Role: "system", Content: extractSystemPromptFor(time.Now())},
 		{Role: "user", Content: text},
 	}
 
@@ -395,37 +407,93 @@ func (s *Storage) ProcessConversation(userMessage, assistantMessage string) erro
 // Memory tool helper: get context for injection
 // ---------------------------------------------------------------------------
 
+// ContextOptions tunes what memory_get_context renders. The context used to
+// dump every active goal with its full description: 50 290 characters of 51 658
+// were the goals block, identical in every call (the Colleague review of
+// 24.12.2026). Goals are listed short by default; details are a memory_goal_list
+// call away.
+type ContextOptions struct {
+	IncludeGoals bool // render the Active goals section at all
+	GoalsLimit   int  // how many goals to list (0 = default)
+	MaxChars     int  // whole output budget in characters (0 = no limit)
+}
+
+// DefaultContextOptions is what the MCP resource and older callers get: goals
+// on, a short list, a bounded answer.
+func DefaultContextOptions() ContextOptions {
+	return ContextOptions{IncludeGoals: true, GoalsLimit: 5, MaxChars: 12000}
+}
+
 // GetContextForInjection retrieves relevant context and formats it for
 // injection into the system prompt.
 func (s *Storage) GetContextForInjection(query string, limit int) (string, error) {
+	return s.GetContextForInjectionWith(query, limit, DefaultContextOptions())
+}
+
+// GetContextForInjectionWith is GetContextForInjection with the rendering options.
+//
+// Each memory entry shows its key and author: a search snippet without them let
+// an agent tell someone else's event as its own. A record without an author is
+// shown as "unknown", never guessed.
+func (s *Storage) GetContextForInjectionWith(query string, limit int, opts ContextOptions) (string, error) {
 	ctx, err := s.GetContext(query, limit)
 	if err != nil {
 		return "", err
 	}
 
-	if len(ctx.Memories) == 0 && len(ctx.Goals) == 0 {
+	if len(ctx.Memories) == 0 && (!opts.IncludeGoals || len(ctx.Goals) == 0) {
 		return "", nil
 	}
 
+	header := time.Now().UTC().Format("2006-01-02 15:04:05")
+	budget := opts.MaxChars
+	used := len(header)
+	omitted := 0
+
+	// add appends one block if it fits the budget; whole entries only.
+	add := func(block string) bool {
+		if budget > 0 && used+len(block)+1 > budget {
+			return false
+		}
+		used += len(block) + 1
+		return true
+	}
 	var parts []string
+	appendBlock := func(block string) bool {
+		if add(block) {
+			parts = append(parts, block)
+			return true
+		}
+		omitted++
+		return false
+	}
 
 	if len(ctx.Memories) > 0 {
-		parts = append(parts, "=== Relevant memories ===")
-		for i, mem := range ctx.Memories {
-			date := mem.CreatedAt
-			if len(date) > 10 {
-				date = date[:10]
-			}
-			parts = append(parts, fmt.Sprintf("%d. [%s] %s (score: %.2f)",
-				i+1, date, mem.Value.Content, mem.Score))
-			if mem.Value.Summary != "" {
-				parts = append(parts, fmt.Sprintf("   Summary: %s", mem.Value.Summary))
-			}
-			if len(mem.Value.Tags) > 0 {
-				parts = append(parts, fmt.Sprintf("   Tags: %s", strings.Join(mem.Value.Tags, ", ")))
-			}
-			if mem.Value.GoalID != "" {
-				parts = append(parts, fmt.Sprintf("   Goal: %s", mem.Value.GoalID))
+		if appendBlock("=== Relevant memories ===") {
+			for i, mem := range ctx.Memories {
+				date := mem.CreatedAt
+				if len(date) > 10 {
+					date = date[:10]
+				}
+				author := mem.Value.Author
+				if author == "" {
+					author = "unknown"
+				}
+				var b strings.Builder
+				fmt.Fprintf(&b, "%d. [%s] key=%s author=%s (score: %.2f)\n%s",
+					i+1, date, mem.Key, author, mem.Score, mem.Value.Content)
+				if mem.Value.Summary != "" {
+					fmt.Fprintf(&b, "\n   Summary: %s", mem.Value.Summary)
+				}
+				if len(mem.Value.Tags) > 0 {
+					fmt.Fprintf(&b, "\n   Tags: %s", strings.Join(mem.Value.Tags, ", "))
+				}
+				if mem.Value.GoalID != "" {
+					fmt.Fprintf(&b, "\n   Goal: %s", mem.Value.GoalID)
+				}
+				if !appendBlock(b.String()) {
+					break
+				}
 			}
 		}
 	}
@@ -445,17 +513,34 @@ func (s *Storage) GetContextForInjection(query string, limit int) (string, error
 	}
 	if items, err := s.graphContextForText(graphText.String(), graphContextEntities); err == nil {
 		if section := formatGraphContext(items); section != "" {
-			parts = append(parts, "\n"+section)
+			appendBlock("\n" + section)
 		}
 	}
 
-	if len(ctx.Goals) > 0 {
-		parts = append(parts, "\n=== Active goals ===")
-		for i, g := range ctx.Goals {
-			parts = append(parts, fmt.Sprintf("%d. %s [%d%%] priority=%d deadline=%s",
-				i+1, g.Title, g.Progress, g.Priority, g.Deadline))
-			if g.Description != "" {
-				parts = append(parts, fmt.Sprintf("   %s", g.Description))
+	if opts.IncludeGoals && len(ctx.Goals) > 0 {
+		gl := opts.GoalsLimit
+		if gl <= 0 {
+			gl = 5
+		}
+		if appendBlock("\n=== Active goals ===") {
+			shown := 0
+			for _, g := range ctx.Goals {
+				if shown >= gl {
+					break
+				}
+				line := fmt.Sprintf("- %s | %s | status=%s progress=%d%% priority=%d",
+					g.ID, g.Title, g.Status, g.Progress, g.Priority)
+				if g.Deadline != "" {
+					line += " deadline=" + g.Deadline
+				}
+				if !appendBlock(line) {
+					break
+				}
+				shown++
+			}
+			if shown < len(ctx.Goals) {
+				appendBlock(fmt.Sprintf("(%d of %d active goals shown; full list with memory_goal_list)",
+					shown, len(ctx.Goals)))
 			}
 		}
 	}
@@ -465,12 +550,19 @@ func (s *Storage) GetContextForInjection(query string, limit int) (string, error
 	// Uses recursive folder traversal (memory/reminder/YYYY-MM-DD/key).
 	const reminderPrefix = "memory/reminder/"
 	reminders := s.listReminders(reminderPrefix)
-	if len(reminders) > 0 {
-		parts = append(parts, "\n=== Upcoming reminders ===")
-		parts = append(parts, reminders...)
+	if len(reminders) > 0 && appendBlock("\n=== Upcoming reminders ===") {
+		for _, r := range reminders {
+			if !appendBlock(r) {
+				break
+			}
+		}
 	}
 
-	return time.Now().UTC().Format("2006-01-02 15:04:05") + "\n" + strings.Join(parts, "\n"), nil
+	if omitted > 0 {
+		parts = append(parts, fmt.Sprintf("… truncated: %d block(s) omitted (max_chars=%d)", omitted, budget))
+	}
+
+	return header + "\n" + strings.Join(parts, "\n"), nil
 }
 
 // listReminders recursively lists reminder keys under the given prefix,

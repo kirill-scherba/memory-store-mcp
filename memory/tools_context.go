@@ -31,6 +31,15 @@ For FINDING specific facts you know exist, prefer memory_search (semantic).`),
 		mcp.WithNumber("limit",
 			mcp.Description("Maximum number of memory results (default: 5, max: 20)"),
 		),
+		mcp.WithBoolean("include_goals",
+			mcp.Description("Include the Active goals section (default: true)"),
+		),
+		mcp.WithNumber("goals_limit",
+			mcp.Description("How many active goals to list (default: 5; 0 = default). The full list with descriptions is memory_goal_list"),
+		),
+		mcp.WithNumber("max_chars",
+			mcp.Description("Whole answer budget in characters (default: 12000; 0 = no limit). Whole entries are kept, the rest is reported as truncated"),
+		),
 	)
 
 	return server.ServerTool{
@@ -53,7 +62,18 @@ For FINDING specific facts you know exist, prefer memory_search (semantic).`),
 				limit = 5
 			}
 
-			injection, err := s.GetContextForInjection(query, limit)
+			opts := DefaultContextOptions()
+			if v, ok := args["include_goals"].(bool); ok {
+				opts.IncludeGoals = v
+			}
+			if v, ok := args["goals_limit"].(float64); ok && int(v) >= 0 {
+				opts.GoalsLimit = int(v)
+			}
+			if v, ok := args["max_chars"].(float64); ok && int(v) >= 0 {
+				opts.MaxChars = int(v)
+			}
+
+			injection, err := s.GetContextForInjectionWith(query, limit, opts)
 			if err != nil {
 				return mcp.NewToolResultText(fmt.Sprintf("Error getting context: %v", err)), nil
 			}

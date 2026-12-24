@@ -418,13 +418,20 @@ For session overview / "what do we have", prefer memory_get_context.`),
 			// Enrich results with full value data (key, score, content snippet)
 			type enrichedResult struct {
 				Key     string  `json:"key"`
+				Author  string  `json:"author"`
 				Score   float64 `json:"score"`
 				Content string  `json:"content,omitempty"`
 			}
 			enriched := make([]enrichedResult, 0, len(results))
 			for _, r := range results {
-				er := enrichedResult{Key: r.Key, Score: r.Score}
+				// The author travels with every hit: a snippet without it let an agent
+				// tell someone else's event as its own (found in the Colleague review,
+				// 24.12.2026). A record without an author is "unknown", never guessed.
+				er := enrichedResult{Key: r.Key, Author: "unknown", Score: r.Score}
 				if val, err := s.Get(r.Key); err == nil && val != nil {
+					if val.Author != "" {
+						er.Author = val.Author
+					}
 					er.Content = val.Content
 					if er.Content == "" {
 						er.Content = val.Summary
