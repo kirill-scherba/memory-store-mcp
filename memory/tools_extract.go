@@ -29,6 +29,9 @@ For MANUAL structured facts, prefer memory_save. Use memory_save after memory_ex
 		mcp.WithBoolean("auto_save",
 			mcp.Description("If true, automatically save extracted facts to memory with auto-generated keys (memory/auto/...)"),
 		),
+		mcp.WithString("author",
+			mcp.Description("Optional: who the conversation belongs to (agent name). Ignored when the caller is already known from the connection."),
+		),
 	)
 
 	return server.ServerTool{
@@ -70,7 +73,17 @@ For MANUAL structured facts, prefer memory_save. Use memory_save after memory_ex
 			// auto_save=true: submit extraction to the background worker and return
 			// immediately. This avoids the double timeout (MCP gateway 30s + Ollama
 			// HTTP 120s) that caused facts to be lost on long conversations.
-			jobID, err := s.SubmitExtract(text, autoSave)
+			// The author travels with the job: the background worker has no request
+			// context of its own.
+			author := AuthorFromContext(ctx)
+			if author == "" {
+				argAuthor, _ := args["author"].(string)
+				author = cleanAuthor(argAuthor)
+			}
+			if author == "" {
+				author = DefaultAuthor
+			}
+			jobID, err := s.SubmitExtractAs(text, autoSave, author)
 			if err != nil {
 				return mcp.NewToolResultText(fmt.Sprintf("Error submitting extraction: %v", err)), nil
 			}

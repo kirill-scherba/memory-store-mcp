@@ -34,6 +34,7 @@ type MemoryValue struct {
 	Summary   string            `json:"summary,omitempty"`
 	Tags      []string          `json:"tags,omitempty"`
 	Source    string            `json:"source,omitempty"`
+	Author    string            `json:"author,omitempty"` // who wrote it: agent name or owner
 	Timestamp string            `json:"timestamp"`
 	Metadata  map[string]string `json:"metadata,omitempty"`
 	Status    string            `json:"status,omitempty"`   // active, completed, archived
@@ -362,11 +363,16 @@ func (s *Storage) AsyncSave(key string, value *MemoryValue, text string, autoGen
 // Returns the job ID immediately. Falls back to synchronous extraction (and
 // optional saving) otherwise.
 func (s *Storage) SubmitExtract(text string, autoSave bool) (string, error) {
+	return s.SubmitExtractAs(text, autoSave, DefaultAuthor)
+}
+
+// SubmitExtractAs is SubmitExtract with the author that goes into the saved facts.
+func (s *Storage) SubmitExtractAs(text string, autoSave bool, author string) (string, error) {
 	if s.asyncExtractor != nil {
-		return s.asyncExtractor.Submit(text, autoSave)
+		return s.asyncExtractor.SubmitAs(text, autoSave, author)
 	}
 	if autoSave {
-		keys, err := s.ExtractAndSave(text)
+		keys, err := s.ExtractAndSaveAs(text, author)
 		if err != nil {
 			return "", err
 		}
@@ -431,7 +437,10 @@ func (s *Storage) saveExtractedTriples(triples []GraphTriple) (saved, outside in
 
 // saveExtractedFacts saves a list of extracted facts to memory. Used by the
 // async extractor worker after the LLM has returned facts.
-func (s *Storage) saveExtractedFacts(facts []ExtractedFact) []string {
+func (s *Storage) saveExtractedFacts(facts []ExtractedFact, author string) []string {
+	if author == "" {
+		author = DefaultAuthor
+	}
 	var savedKeys []string
 	for _, fact := range facts {
 		val := &MemoryValue{
@@ -439,6 +448,7 @@ func (s *Storage) saveExtractedFacts(facts []ExtractedFact) []string {
 			Summary:   fact.Summary,
 			Tags:      fact.Tags,
 			Source:    "auto-extract",
+			Author:    author,
 			Timestamp: time.Now().UTC().Format(time.RFC3339),
 		}
 
@@ -1398,6 +1408,14 @@ func (s *Storage) GetTimeline(from, to string, limit int) ([]TimelineEntry, erro
 // ExtractAndSave analyses the given text using the LLM and saves extracted
 // facts automatically. Returns the list of saved memory keys.
 func (s *Storage) ExtractAndSave(text string) ([]string, error) {
+	return s.ExtractAndSaveAs(text, DefaultAuthor)
+}
+
+// ExtractAndSaveAs extracts facts and saves them with the given author.
+func (s *Storage) ExtractAndSaveAs(text, author string) ([]string, error) {
+	if author == "" {
+		author = DefaultAuthor
+	}
 	res, err := s.extractFn(text)
 	if err != nil {
 		return nil, fmt.Errorf("extract facts: %w", err)
@@ -1411,6 +1429,7 @@ func (s *Storage) ExtractAndSave(text string) ([]string, error) {
 			Summary:   fact.Summary,
 			Tags:      fact.Tags,
 			Source:    "auto-extract",
+			Author:    author,
 			Timestamp: time.Now().UTC().Format(time.RFC3339),
 		}
 

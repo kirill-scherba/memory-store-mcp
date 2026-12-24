@@ -146,6 +146,7 @@ type ExtractRequest struct {
 	Text     string
 	AutoSave bool
 	JobID    string
+	Author   string // who the conversation belongs to; written into the saved facts
 }
 
 // ExtractJobStatus is the current state of an extraction job.
@@ -194,6 +195,14 @@ func NewAsyncExtractor(s *Storage, queueDepth int) *AsyncExtractor {
 // If the extractor is stopped or the queue is full, falls back to synchronous
 // extraction so no data is lost.
 func (ae *AsyncExtractor) Submit(text string, autoSave bool) (string, error) {
+	return ae.SubmitAs(text, autoSave, DefaultAuthor)
+}
+
+// SubmitAs is Submit with the author carried by the job into the saved facts.
+func (ae *AsyncExtractor) SubmitAs(text string, autoSave bool, author string) (string, error) {
+	if author == "" {
+		author = DefaultAuthor
+	}
 	jobID := fmt.Sprintf("extract-%d", time.Now().UnixNano())
 
 	ae.mu.Lock()
@@ -211,10 +220,10 @@ func (ae *AsyncExtractor) Submit(text string, autoSave bool) (string, error) {
 	ae.stopMu.RLock()
 	if ae.stopped {
 		ae.stopMu.RUnlock()
-		return ae.fallbackSyncExtract(jobID, text, autoSave)
+		return ae.fallbackSyncExtract(jobID, text, autoSave, author)
 	}
 
-	req := &ExtractRequest{Text: text, AutoSave: autoSave, JobID: jobID}
+	req := &ExtractRequest{Text: text, AutoSave: autoSave, JobID: jobID, Author: author}
 
 	select {
 	case ae.queue <- req:
@@ -224,14 +233,14 @@ func (ae *AsyncExtractor) Submit(text string, autoSave bool) (string, error) {
 		ae.stopMu.RUnlock()
 		// Queue full — fall back to sync extraction so we don't drop data.
 		log.Printf("⚠ [async-extractor] queue full, falling back to sync extraction")
-		return ae.fallbackSyncExtract(jobID, text, autoSave)
+		return ae.fallbackSyncExtract(jobID, text, autoSave, author)
 	}
 }
 
 // fallbackSyncExtract performs synchronous extraction when the async queue
 // cannot accept the job. Updates the tracked job status and returns the job ID.
 // Mirrors the worker's extraction/save split so the autoSave flag is respected.
-func (ae *AsyncExtractor) fallbackSyncExtract(jobID, text string, autoSave bool) (string, error) {
+func (ae *AsyncExtractor) fallbackSyncExtract(jobID, text string, autoSave bool, author string) (string, error) {
 	res, err := ae.extractFn(text)
 	if err != nil {
 		ae.updateJob(jobID, "failed", nil, nil, err.Error())
@@ -240,7 +249,7 @@ func (ae *AsyncExtractor) fallbackSyncExtract(jobID, text string, autoSave bool)
 
 	var keys []string
 	if autoSave {
-		keys = ae.storage.saveExtractedFacts(res.Facts)
+		keys = ae.storage.saveExtractedFacts(res.Facts, author)
 		ae.storage.saveExtractedTriples(res.Triples)
 	}
 
@@ -293,7 +302,7 @@ func (ae *AsyncExtractor) worker() {
 		var keys []string
 		triples, outside := 0, 0
 		if req.AutoSave {
-			keys = ae.storage.saveExtractedFacts(res.Facts)
+			keys = ae.storage.saveExtractedFacts(res.Facts, req.Author)
 			triples, outside = ae.storage.saveExtractedTriples(res.Triples)
 		}
 

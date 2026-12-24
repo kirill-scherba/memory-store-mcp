@@ -197,6 +197,9 @@ One field is enough: a plain sentence in text, or a JSON object in value.`),
 		mcp.WithBoolean("auto_key",
 			mcp.Description("If true, auto-generate key as memory/auto/YYYY-MM-DD/<hash>"),
 		),
+		mcp.WithString("author",
+			mcp.Description("Optional: who writes this memory (agent name, e.g. 'baron', 'belochka', 'colleague'). Ignored when the caller is already known from the connection."),
+		),
 	)
 
 	return server.ServerTool{
@@ -256,12 +259,25 @@ One field is enough: a plain sentence in text, or a JSON object in value.`),
 				}
 			}
 
+			// Who writes it: the connection's name wins; a local caller may name itself
+			// in the argument; otherwise the record belongs to the owner.
+			if memVal.Author == "" {
+				argAuthor, _ := args["author"].(string)
+				if author := AuthorFromContext(ctx); author != "" {
+					memVal.Author = author
+				} else if cleanAuthor(argAuthor) != "" {
+					memVal.Author = cleanAuthor(argAuthor)
+				} else {
+					memVal.Author = DefaultAuthor
+				}
+			}
+
 			res := s.SaveWithTimeout(saveTimeout, key, &memVal, text, autoKey)
 			if res.Err != nil {
 				return mcp.NewToolResultText(fmt.Sprintf("Error saving memory: %v", res.Err)), nil
 			}
 
-			result := fmt.Sprintf("Memory saved\nKey: %s\nElapsed: %v", res.Key, res.Elapsed)
+			result := fmt.Sprintf("Memory saved\nKey: %s\nAuthor: %s\nElapsed: %v", res.Key, memVal.Author, res.Elapsed)
 			if derived {
 				result += "\ntext: taken from value"
 			}

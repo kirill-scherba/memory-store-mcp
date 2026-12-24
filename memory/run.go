@@ -36,11 +36,11 @@ import (
 // Options is everything the server needs from its host. Zero values mean the usual defaults: the
 // database under the user's config directory, the local Ollama, stdin/stdout transport, no Telegram.
 type Options struct {
-	DBPath            string
-	ChatModel         string
-	ExtractModel      string
-	LLMURL            string
-	LLMAPIKey         string
+	DBPath       string
+	ChatModel    string
+	ExtractModel string
+	LLMURL       string
+	LLMAPIKey    string
 	// EmbeddingModel and OllamaURL name the embedder for semantic search. A host that keeps its
 	// Ollama elsewhere (a container asking host.docker.internal, a server asking a remote engine)
 	// must not be tied to localhost: the constructor only knows the defaults (13.11.2026: the
@@ -520,7 +520,7 @@ rag_query and rag_search do not exist any more.`
 
 		mcpServer := server.NewStreamableHTTPServer(s, server.WithStateLess(true))
 		mux := http.NewServeMux()
-		mux.Handle("/mcp", mcpServer)
+		mux.Handle("/mcp", WithAuthorHeader(mcpServer))
 		httpServer := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 
 		serveDone := make(chan struct{})

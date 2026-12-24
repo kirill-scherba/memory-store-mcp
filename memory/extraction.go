@@ -382,7 +382,7 @@ func (s *Storage) ProcessConversation(userMessage, assistantMessage string) erro
 		return nil
 	}
 
-	jobID, err := s.SubmitExtract(combined, true)
+	jobID, err := s.SubmitExtractAs(combined, true, DefaultAuthor)
 	if err != nil {
 		return fmt.Errorf("auto-extract submit failed: %w", err)
 	}
